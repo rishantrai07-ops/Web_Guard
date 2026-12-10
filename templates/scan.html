@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}New Assessment – WebGuard{% endblock %}
+
+{% block content %}
+<div style="max-width:780px;">
+    <!-- Header -->
+    <div class="page-header">
+        <div>
+            <div class="page-title">Configure Assessment</div>
+            <p style="color:var(--text-muted);font-size:13.5px;margin-top:4px;">
+                Define target, crawl boundaries, rate limiting, and enabled security modules.
+            </p>
+        </div>
+        <div class="page-header-actions">
+            <button type="button" class="btn-secondary btn-sm" id="btn-fill-sandbox">
+                <i class="bi bi-lightning-charge"></i> Fill Sandbox
+            </button>
+        </div>
+    </div>
+
+    <form action="{{ url_for('new_scan') }}" method="POST" id="scanForm">
+        <!-- Target URL -->
+        <div class="panel" style="margin-bottom:14px;">
+            <div class="panel-header">
+                <span class="panel-title"><i class="bi bi-crosshair"></i> Target</span>
+            </div>
+            <div class="panel-body">
+                <label class="wg-label" for="target_url">
+                    Target URL <span style="color:var(--sev-critical);">*</span>
+                </label>
+                <div class="wg-input-group">
+                    <span class="input-prefix"><i class="bi bi-globe2"></i></span>
+                    <input type="url"
+                           class="wg-input mono"
+                           id="target_url"
+                           name="target_url"
+                           placeholder="https://example.com"
+                           value="{{ target_url or '' }}"
+                           required>
+                </div>
+                <p class="wg-hint">
+                    <i class="bi bi-lock"></i>
+                    WebGuard enforces strict same-domain crawling. External domains are never assessed.
+                </p>
+            </div>
+        </div>
+
+        <!-- Crawl Parameters -->
+        <div class="panel" style="margin-bottom:14px;">
+            <div class="panel-header">
+                <span class="panel-title"><i class="bi bi-sliders"></i> Crawl Parameters</span>
+            </div>
+            <div class="panel-body">
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+                    <div>
+                        <label class="wg-label">Max Pages</label>
+                        <input type="number" class="wg-input center"
+                               name="max_pages" value="15" min="1" max="100">
+                    </div>
+                    <div>
+                        <label class="wg-label">Max Depth</label>
+                        <input type="number" class="wg-input center"
+                               name="max_depth" value="2" min="1" max="5">
+                    </div>
+                    <div>
+                        <label class="wg-label">Delay (s)</label>
+                        <input type="number" step="0.1" class="wg-input center"
+                               name="delay" value="0.3" min="0.1" max="5.0">
+                    </div>
+                    <div>
+                        <label class="wg-label">Timeout (s)</label>
+                        <input type="number" class="wg-input center"
+                               name="timeout" value="7" min="2" max="30">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Playwright Toggle -->
+        <div class="panel" style="margin-bottom:14px;">
+            <div class="panel-body">
+                <div class="wg-toggle-row">
+                    <div>
+                        <div style="font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:3px;">
+                            <i class="bi bi-browser-chrome" style="color:var(--sev-medium);margin-right:5px;"></i>
+                            Playwright Headless Browser
+                        </div>
+                        <div style="font-size:12.5px;color:var(--text-muted);">
+                            Launches headless Chromium for DOM-level XSS reflection verification.
+                        </div>
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox"
+                               id="enable_playwright" name="enable_playwright"
+                               role="switch" checked>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Security Modules -->
+        <div class="panel" style="margin-bottom:14px;">
+            <div class="panel-header">
+                <span class="panel-title"><i class="bi bi-grid-3x2-gap"></i> Assessment Modules</span>
+                <span style="font-size:12px;color:var(--text-muted);">All enabled by default</span>
+            </div>
+            <div class="panel-body">
+                <div class="module-grid">
+                    <div class="wg-check-group">
+                        <label class="wg-check-label">
+                            <input type="checkbox" id="mod_headers" name="mod_headers" checked>
+                            <div>
+                                <div class="label-text">HTTP Security Headers</div>
+                                <div class="label-desc">CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, server banners.</div>
+                            </div>
+                        </label>
+                    </div>
+                    <div class="wg-check-group">
+                        <label class="wg-check-label">
+                            <input type="checkbox" id="mod_session" name="mod_session" checked>
+                            <div>
+                                <div class="label-text">Session &amp; Cookie Security</div>
+                                <div class="label-desc">Audits Set-Cookie headers for HttpOnly, Secure, and SameSite flags.</div>
+                            </div>
+                        </label>
+                    </div>
+                    <div class="wg-check-group">
+                        <label class="wg-check-label">
+                            <input type="checkbox" id="mod_csrf" name="mod_csrf" checked>
+                            <div>
+                                <div class="label-text">CSRF Protection</div>
+                                <div class="label-desc">Inspects state-changing forms for anti-CSRF synchronizer tokens.</div>
+                            </div>
+                        </label>
+                    </div>
+                    <div class="wg-check-group">
+                        <label class="wg-check-label">
+                            <input type="checkbox" id="mod_sqli" name="mod_sqli" checked>
+                            <div>
+                                <div class="label-text">SQL Injection Detector</div>
+                                <div class="label-desc">Safe, non-destructive probes matched against DBMS error signatures.</div>
+                            </div>
+                        </label>
+                    </div>
+                    <div class="wg-check-group" style="grid-column:1/-1;">
+                        <label class="wg-check-label">
+                            <input type="checkbox" id="mod_xss" name="mod_xss" checked>
+                            <div>
+                                <div class="label-text">Reflected XSS Detector</div>
+                                <div class="label-desc">Inert canary markers analysed for unescaped reflection in response body and DOM.</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Authorization -->
+        <div class="auth-box" style="margin-bottom:20px;">
+            <label class="wg-check-label">
+                <input type="checkbox" id="auth_confirmed" name="auth_confirmed" required>
+                <div>
+                    <div class="label-text">
+                        Authorization Confirmation
+                        <span style="color:var(--sev-critical);"> *</span>
+                    </div>
+                    <div class="label-desc" style="color:var(--text-secondary);">
+                        I confirm that I own or have explicit written legal authorization to perform security testing on the specified target.
+                        WebGuard uses only safe, non-destructive probes.
+                    </div>
+                </div>
+            </label>
+        </div>
+
+        <!-- Submit -->
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+            <a href="{{ url_for('dashboard') }}" class="btn-secondary">
+                <i class="bi bi-arrow-left"></i> Cancel
+            </a>
+            <button type="submit" class="btn-primary" style="padding:10px 28px;font-size:14.5px;">
+                <i class="bi bi-play-fill"></i> Launch Assessment
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('btn-fill-sandbox').addEventListener('click', () => {
+    document.getElementById('target_url').value = window.location.origin + '/sandbox';
+    document.getElementById('auth_confirmed').checked = true;
+});
+</script>
+{% endblock %}

@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+{% block title %}Results #{{ scan.id }} – WebGuard{% endblock %}
+
+{% block content %}
+<!-- Results Header -->
+<div class="page-header" style="margin-bottom:16px;">
+    <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+            <span class="cell-mono" style="font-size:12.5px;background:var(--bg-elevated);border:1px solid var(--border);padding:2px 9px;border-radius:var(--radius-sm);">
+                Scan #{{ scan.id }}
+            </span>
+            {% if scan.status == 'Completed' %}
+                <span class="status-indicator" style="color:var(--sev-info);">
+                    <span class="pulse-dot completed" id="scan-pulse-dot"></span>
+                    <span id="scan-status-text">Completed</span>
+                </span>
+            {% elif scan.status == 'Running' %}
+                <span class="status-indicator" style="color:var(--accent);">
+                    <span class="pulse-dot running" id="scan-pulse-dot"></span>
+                    <span id="scan-status-text">Running</span>
+                </span>
+            {% else %}
+                <span class="status-indicator" style="color:var(--sev-critical);">
+                    <span class="pulse-dot failed" id="scan-pulse-dot"></span>
+                    <span id="scan-status-text">{{ scan.status }}</span>
+                </span>
+            {% endif %}
+        </div>
+        <div class="page-title text-break" style="font-size:20px;">{{ scan.target_url }}</div>
+        <div style="font-size:12.5px;color:var(--text-muted);margin-top:5px;">
+            Started: <span style="color:var(--text-secondary);font-family:var(--font-mono);">{{ scan.start_time }}</span>
+            &bull;
+            Completed: <span style="color:var(--text-secondary);font-family:var(--font-mono);" id="scan-end-time">{{ scan.end_time or 'In progress…' }}</span>
+        </div>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('dashboard') }}" class="btn-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i> Dashboard
+        </a>
+        <a href="{{ url_for('download_report', scan_id=scan.id) }}"
+           class="btn-primary btn-sm {% if scan.status != 'Completed' %}disabled{% endif %}"
+           id="btn-download-pdf">
+            <i class="bi bi-file-earmark-pdf"></i> Download Report
+        </a>
+    </div>
+</div>
+
+<!-- Metric Strip -->
+<div class="results-metrics">
+    <div class="metric-card mc-green" style="padding:14px 16px;">
+        <div>
+            <div class="metric-value" style="font-size:22px;" id="scan-health-score">{{ scan.health_score }}/100</div>
+            <div class="metric-label">Health Score</div>
+        </div>
+    </div>
+    <div class="metric-card mc-red" style="padding:14px 16px;">
+        <div>
+            <div class="metric-value" style="font-size:22px;">{{ scan.high_count }}</div>
+            <div class="metric-label">High</div>
+        </div>
+    </div>
+    <div class="metric-card mc-amber" style="padding:14px 16px;">
+        <div>
+            <div class="metric-value" style="font-size:22px;">{{ scan.medium_count }}</div>
+            <div class="metric-label">Medium</div>
+        </div>
+    </div>
+    <div class="metric-card mc-blue" style="padding:14px 16px;">
+        <div>
+            <div class="metric-value" style="font-size:22px;">{{ scan.low_count }}</div>
+            <div class="metric-label">Low</div>
+        </div>
+    </div>
+    <div class="metric-card mc-blue" style="padding:14px 16px;">
+        <div>
+            <div class="metric-value" style="font-size:22px;" id="scan-pages-crawled">{{ scan.pages_crawled }}</div>
+            <div class="metric-label">Pages</div>
+        </div>
+    </div>
+    <div class="metric-card mc-blue" style="padding:14px 16px;">
+        <div>
+            <div class="metric-value" style="font-size:22px;" id="scan-forms-found">{{ scan.forms_found }}</div>
+            <div class="metric-label">Forms</div>
+        </div>
+    </div>
+</div>
+
+<!-- Terminal Console -->
+<div class="terminal" style="margin-bottom:16px;">
+    <div class="terminal-bar">
+        <div style="display:flex;align-items:center;gap:10px;">
+            <div class="terminal-dots-row">
+                <span class="tdot tdot-r"></span>
+                <span class="tdot tdot-y"></span>
+                <span class="tdot tdot-g"></span>
+            </div>
+            <span class="terminal-title">scanner-engine &bull; live output</span>
+        </div>
+        <span class="terminal-title">stdout</span>
+    </div>
+    <div class="terminal-body" id="terminal-logs">{{ scan.scan_logs or 'Connecting to assessment engine…' }}</div>
+</div>
+
+<!-- Findings Panel -->
+<div class="panel" style="margin-bottom:0;">
+    <div class="panel-header" style="flex-wrap:wrap;gap:10px;">
+        <span class="panel-title">
+            <i class="bi bi-shield-exclamation"></i>
+            Security Findings
+            <span style="font-size:12px;font-weight:500;color:var(--text-muted);background:var(--bg-elevated);border:1px solid var(--border);padding:1px 8px;border-radius:var(--radius-sm);" id="scan-total-findings">
+                {{ scan.total_findings }}
+            </span>
+        </span>
+        <!-- Filter bar -->
+        <div class="filter-bar">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="high">High ({{ scan.high_count }})</button>
+            <button class="filter-btn" data-filter="medium">Medium ({{ scan.medium_count }})</button>
+            <button class="filter-btn" data-filter="low">Low ({{ scan.low_count }})</button>
+            <button class="filter-btn" data-filter="info">Info ({{ scan.info_count }})</button>
+            <div class="search-wrap">
+                <i class="bi bi-search"></i>
+                <input type="text" class="wg-input" id="finding-search"
+                       placeholder="Search…" style="height:32px;font-size:13px;padding:5px 10px 5px 30px;width:180px;">
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-body-flush">
+        <div class="table-responsive">
+            <table class="wg-table" id="findings-table">
+                <thead>
+                    <tr>
+                        <th style="width:40px;">#</th>
+                        <th>Vulnerability</th>
+                        <th>Severity</th>
+                        <th>Confidence</th>
+                        <th>Parameter / URL</th>
+                        <th>Standard</th>
+                        <th style="text-align:right;">Detail</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if findings %}
+                        {% for f in findings %}
+                        <tr class="finding-row" data-severity="{{ f.severity|lower }}">
+                            <td class="cell-mono" style="color:var(--text-disabled);">{{ loop.index }}</td>
+                            <td class="cell-primary">{{ f.vulnerability_type }}</td>
+                            <td><span class="badge-sev badge-{{ f.severity|lower }}">{{ f.severity }}</span></td>
+                            <td>
+                                {% if f.confidence == 'Confirmed' %}
+                                    <span class="badge-confirmed"><i class="bi bi-check-circle"></i> Confirmed</span>
+                                {% else %}
+                                    <span class="badge-suspected"><i class="bi bi-question-circle"></i> Suspected</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="cell-mono" style="font-size:12px;color:var(--accent);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ f.parameter }}">
+                                    {{ f.parameter }}
+                                </div>
+                                <div style="font-size:12px;color:var(--text-disabled);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ f.url }}">
+                                    {{ f.url }}
+                                </div>
+                            </td>
+                            <td>
+                                <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-muted);background:var(--bg-elevated);border:1px solid var(--border);padding:2px 6px;border-radius:var(--radius-sm);">
+                                    {{ f.cwe_id }}
+                                </span>
+                            </td>
+                            <td style="text-align:right;">
+                                <button type="button"
+                                        class="btn-secondary btn-xs"
+                                        onclick="openFindingModal(this)"
+                                        data-title="{{ f.vulnerability_type }}"
+                                        data-severity="{{ f.severity }}"
+                                        data-confidence="{{ f.confidence }}"
+                                        data-url="{{ f.url }}"
+                                        data-param="{{ f.parameter }}"
+                                        data-owasp="{{ f.owasp_category }}"
+                                        data-cwe="{{ f.cwe_id }}"
+                                        data-desc="{{ f.description }}"
+                                        data-evidence="{{ f.evidence }}"
+                                        data-remed="{{ f.remediation }}">
+                                    <i class="bi bi-info-circle"></i> Details
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="7">
+                            {% if scan.status == 'Running' %}
+                            <div class="empty-state">
+                                <i class="bi bi-arrow-repeat" style="animation:spin 1s linear infinite;"></i>
+                                <h4>Scan in progress</h4>
+                                <p>Discovered vulnerabilities will appear here automatically.</p>
+                            </div>
+                            {% else %}
+                            <div class="empty-state">
+                                <i class="bi bi-shield-check" style="color:var(--sev-info);"></i>
+                                <h4>No vulnerabilities found</h4>
+                                <p>All security checks passed for this target.</p>
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Finding Detail Modal -->
+<div class="modal fade" id="findingDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span id="modal-vuln-sev"></span>
+                    <span id="modal-vuln-conf"></span>
+                    <span class="modal-title" id="modal-vuln-title">Vulnerability Detail</span>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+                    <div class="detail-field">
+                        <span class="detail-label">Target URL</span>
+                        <div class="detail-value mono" id="modal-vuln-url"></div>
+                    </div>
+                    <div class="detail-field">
+                        <span class="detail-label">Affected Parameter</span>
+                        <div class="detail-value mono" id="modal-vuln-param"></div>
+                    </div>
+                </div>
+                <div class="detail-field" style="margin-bottom:14px;">
+                    <span class="detail-label">Standard Mapping</span>
+                    <div class="detail-value" id="modal-vuln-owasp"></div>
+                </div>
+                <div class="detail-field" style="margin-bottom:14px;">
+                    <span class="detail-label">Description</span>
+                    <p style="font-size:14px;color:var(--text-secondary);line-height:1.6;margin:0;" id="modal-vuln-desc"></p>
+                </div>
+                <div class="detail-field" style="margin-bottom:14px;" id="modal-evidence-container">
+                    <span class="detail-label">Observed Evidence</span>
+                    <pre class="code-box" id="modal-vuln-evidence"></pre>
+                </div>
+                <div class="remediation-box">
+                    <span class="detail-label"><i class="bi bi-shield-check" style="margin-right:4px;"></i>Remediation Guidance</span>
+                    <div class="remediation-text" id="modal-vuln-remed"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    {% if scan.status == 'Running' %}
+        startScanMonitor({{ scan.id }});
+    {% else %}
+        const t = document.getElementById('terminal-logs');
+        if (t) t.scrollTop = t.scrollHeight;
+    {% endif %}
+});
+</script>
+{% endblock %}

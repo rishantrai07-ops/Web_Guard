@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}WebGuard – Vulnerability Assessment Platform{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    {% block head %}{% endblock %}
+</head>
+<body>
+
+<!-- ── Top Navigation ── -->
+<nav class="wg-nav">
+    <div class="wg-nav-inner">
+        <a class="wg-brand" href="{{ url_for('dashboard') }}">
+            <div class="wg-brand-icon"><i class="bi bi-shield-lock-fill"></i></div>
+            <span class="wg-brand-name">Web<span>Guard</span></span>
+        </a>
+
+        <button class="wg-toggler" id="navToggler" aria-label="Toggle navigation">
+            <i class="bi bi-list"></i>
+        </button>
+
+        <div class="wg-collapsible" id="navCollapsible">
+            <ul class="wg-nav-links">
+                <li>
+                    <a class="wg-nav-link {% if request.path == '/' %}active{% endif %}"
+                       href="{{ url_for('dashboard') }}">
+                        <i class="bi bi-grid-1x2"></i> Dashboard
+                    </a>
+                </li>
+                <li>
+                    <a class="wg-nav-link {% if request.path == '/scan/new' %}active{% endif %}"
+                       href="{{ url_for('new_scan') }}">
+                        <i class="bi bi-plus-square"></i> New Scan
+                    </a>
+                </li>
+                <li>
+                    <a class="wg-nav-link {% if request.path == '/history' %}active{% endif %}"
+                       href="{{ url_for('history') }}">
+                        <i class="bi bi-clock-history"></i> History
+                    </a>
+                </li>
+                <li>
+                    <a class="wg-nav-link {% if request.path == '/sandbox' %}active{% endif %}"
+                       href="{{ url_for('sandbox_home') }}">
+                        <i class="bi bi-terminal"></i> Test Sandbox
+                    </a>
+                </li>
+            </ul>
+
+            <div class="wg-nav-right">
+                <span class="owasp-badge">
+                    <i class="bi bi-patch-check-fill"></i>OWASP Top 10 Aligned
+                </span>
+                <a href="{{ url_for('new_scan') }}" class="btn-primary btn-sm">
+                    <i class="bi bi-play-fill"></i> Launch Scan
+                </a>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- ── Main Content ── -->
+<main style="flex:1;">
+    <div class="page-wrap">
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash-msg flash-{{ category if category != 'error' else 'danger' }}" role="alert">
+                        <i class="bi bi-info-circle"></i>
+                        <span>{{ message }}</span>
+                        <button class="flash-close" onclick="this.parentElement.remove()" aria-label="Close">&times;</button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </div>
+</main>
+
+<!-- ── Footer ── -->
+<footer class="wg-footer">
+    <span><strong>WebGuard</strong> &mdash; Web Application Vulnerability Assessment Platform</span>
+    <span>OWASP Top 10 &bull; Non-Destructive Testing &bull; ReportLab PDF Engine</span>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script>
+    // Mobile nav toggle
+    const toggler = document.getElementById('navToggler');
+    const collapse = document.getElementById('navCollapsible');
+    if (toggler && collapse) {
+        toggler.addEventListener('click', () => collapse.classList.toggle('open'));
+    }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

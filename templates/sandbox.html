@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Test Sandbox – WebGuard{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="page-header">
+    <div>
+        <div class="page-title">Test Sandbox</div>
+        <p style="color:var(--text-muted);font-size:13.5px;margin-top:4px;">
+            Self-contained intentionally vulnerable local target for demonstration and functional testing.
+            All endpoints run inside the same Flask server — no external dependencies required.
+        </p>
+    </div>
+    <div class="page-header-actions">
+        <form action="{{ url_for('new_scan') }}" method="POST">
+            <input type="hidden" name="target_url" value="http://127.0.0.1:5000/sandbox">
+            <input type="hidden" name="auth_confirmed" value="on">
+            <input type="hidden" name="mod_headers" value="on">
+            <input type="hidden" name="mod_session" value="on">
+            <input type="hidden" name="mod_csrf" value="on">
+            <input type="hidden" name="mod_sqli" value="on">
+            <input type="hidden" name="mod_xss" value="on">
+            <input type="hidden" name="enable_playwright" value="on">
+            <button type="submit" class="btn-primary btn-sm">
+                <i class="bi bi-play-fill"></i> Scan Sandbox Now
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Notice banner -->
+<div style="background:rgba(57,184,138,0.07);border:1px solid rgba(57,184,138,0.2);border-radius:var(--radius-md);padding:12px 16px;margin-bottom:20px;display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--text-secondary);">
+    <i class="bi bi-info-circle" style="color:var(--sev-info);flex-shrink:0;"></i>
+    <span>These endpoints are <strong style="color:var(--text-primary);">intentionally vulnerable</strong> for educational purposes only.
+    WebGuard uses only safe, non-destructive probes — no data is modified or extracted.</span>
+</div>
+
+<!-- Scenario Cards -->
+<div class="sandbox-grid">
+    <!-- XSS -->
+    <div class="sandbox-scenario">
+        <div>
+            <span class="scenario-tag tag-xss"><i class="bi bi-code-slash"></i> Reflected XSS</span>
+            <span class="badge-sev badge-medium" style="margin-left:6px;">Medium</span>
+        </div>
+        <div>
+            <div style="font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:5px;">
+                Parameter Reflection Test
+            </div>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.5;margin-bottom:12px;">
+                The <code>q</code> query parameter is reflected unescaped in the response body.
+                WebGuard's canary markers detect unencoded output reflection.
+            </p>
+            <form action="/sandbox/search" method="GET" style="display:flex;gap:8px;">
+                <input type="text" name="q" class="wg-input" placeholder="Search term…"
+                       value="cybersecurity" style="flex:1;height:36px;font-size:13.5px;">
+                <button type="submit" class="btn-secondary btn-sm">Search</button>
+            </form>
+        </div>
+        <div class="sandbox-endpoint">GET /sandbox/search?q=…</div>
+    </div>
+
+    <!-- SQLi -->
+    <div class="sandbox-scenario">
+        <div>
+            <span class="scenario-tag tag-sqli"><i class="bi bi-database-x"></i> SQL Injection</span>
+            <span class="badge-sev badge-high" style="margin-left:6px;">High</span>
+        </div>
+        <div>
+            <div style="font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:5px;">
+                Database Parameter Test
+            </div>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.5;margin-bottom:12px;">
+                The <code>id</code> parameter is passed directly to a simulated database query.
+                A quote probe triggers a DBMS syntax error response (HTTP 500).
+            </p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a href="/sandbox/profile?id=1" target="_blank" class="btn-secondary btn-sm">
+                    <i class="bi bi-box-arrow-up-right"></i> Normal (id=1)
+                </a>
+                <a href="/sandbox/profile?id=1'" target="_blank" class="btn-danger btn-sm">
+                    <i class="bi bi-exclamation-triangle"></i> Quote Probe
+                </a>
+            </div>
+        </div>
+        <div class="sandbox-endpoint">GET /sandbox/profile?id=…</div>
+    </div>
+
+    <!-- CSRF -->
+    <div class="sandbox-scenario">
+        <div>
+            <span class="scenario-tag tag-csrf"><i class="bi bi-file-earmark-lock"></i> CSRF</span>
+            <span class="badge-sev badge-medium" style="margin-left:6px;">Medium</span>
+        </div>
+        <div>
+            <div style="font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:5px;">
+                Form Without Anti-CSRF Token
+            </div>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.5;margin-bottom:12px;">
+                This POST form intentionally omits a synchronizer anti-CSRF token field,
+                allowing WebGuard's CSRF analyzer to flag the absence.
+            </p>
+            <form action="/sandbox/feedback" method="POST" style="display:flex;flex-direction:column;gap:8px;">
+                <textarea name="comment" class="wg-textarea" rows="2"
+                          placeholder="Feedback comment…" style="font-size:13px;resize:vertical;"></textarea>
+                <button type="submit" class="btn-secondary btn-sm" style="align-self:flex-start;">
+                    Submit Feedback (POST)
+                </button>
+            </form>
+        </div>
+        <div class="sandbox-endpoint">POST /sandbox/feedback</div>
+    </div>
+
+    <!-- Headers -->
+    <div class="sandbox-scenario">
+        <div>
+            <span class="scenario-tag tag-headers"><i class="bi bi-shield-slash"></i> Security Headers</span>
+            <span class="badge-sev badge-medium" style="margin-left:6px;">Multiple</span>
+        </div>
+        <div>
+            <div style="font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:5px;">
+                Missing HTTP Security Headers
+            </div>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.5;margin-bottom:10px;">
+                The sandbox serves responses without the following defensive headers:
+            </p>
+            <ul style="font-size:13px;color:var(--text-muted);padding-left:18px;line-height:1.9;margin:0;">
+                <li><code>Content-Security-Policy</code></li>
+                <li><code>Strict-Transport-Security</code></li>
+                <li><code>X-Frame-Options</code></li>
+                <li><code>X-Content-Type-Options</code></li>
+                <li><code>Referrer-Policy</code></li>
+            </ul>
+        </div>
+        <div class="sandbox-endpoint">GET /sandbox (all pages)</div>
+    </div>
+</div>
+
+<!-- Expected findings reference -->
+<div class="panel" style="margin-top:20px;">
+    <div class="panel-header">
+        <span class="panel-title"><i class="bi bi-clipboard-data"></i> Expected Findings on a Full Sandbox Scan</span>
+    </div>
+    <div class="panel-body" style="padding:0;">
+        <table class="wg-table">
+            <thead>
+                <tr>
+                    <th>Severity</th>
+                    <th>Confidence</th>
+                    <th>Vulnerability</th>
+                    <th>Location</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><span class="badge-sev badge-high">High</span></td>
+                    <td><span class="badge-confirmed">Confirmed</span></td>
+                    <td class="cell-primary">SQL Injection</td>
+                    <td class="cell-mono">/sandbox/profile?id</td>
+                </tr>
+                <tr>
+                    <td><span class="badge-sev badge-high">High</span></td>
+                    <td><span class="badge-confirmed">Confirmed</span></td>
+                    <td class="cell-primary">Reflected XSS</td>
+                    <td class="cell-mono">/sandbox/search?q</td>
+                </tr>
+                <tr>
+                    <td><span class="badge-sev badge-medium">Medium</span></td>
+                    <td><span class="badge-confirmed">Confirmed</span></td>
+                    <td class="cell-primary">Missing CSRF Token</td>
+                    <td class="cell-mono">/sandbox/feedback (POST)</td>
+                </tr>
+                <tr>
+                    <td><span class="badge-sev badge-medium">Medium</span></td>
+                    <td><span class="badge-confirmed">Confirmed</span></td>
+                    <td class="cell-primary">Missing Content-Security-Policy</td>
+                    <td class="cell-mono">HTTP response headers</td>
+                </tr>
+                <tr>
+                    <td><span class="badge-sev badge-medium">Medium</span></td>
+                    <td><span class="badge-confirmed">Confirmed</span></td>
+                    <td class="cell-primary">Cleartext HTTP (No HSTS)</td>
+                    <td class="cell-mono">Transport layer</td>
+                </tr>
+                <tr>
+                    <td><span class="badge-sev badge-low">Low</span></td>
+                    <td><span class="badge-confirmed">Confirmed</span></td>
+                    <td class="cell-primary">Missing X-Content-Type-Options</td>
+                    <td class="cell-mono">HTTP response headers</td>
+                </tr>
+                <tr>
+                    <td><span class="badge-sev badge-low">Low</span></td>
+                    <td><span class="badge-confirmed">Confirmed</span></td>
+                    <td class="cell-primary">Server Version Disclosure</td>
+                    <td class="cell-mono">Server: header</td>
+                </tr>
+                <tr>
+                    <td><span class="badge-sev badge-info">Info</span></td>
+                    <td><span class="badge-confirmed">Confirmed</span></td>
+                    <td class="cell-primary">Missing Permissions-Policy</td>
+                    <td class="cell-mono">HTTP response headers</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

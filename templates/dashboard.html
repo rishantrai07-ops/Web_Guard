@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – WebGuard{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header">
+    <div>
+        <div class="page-title">Security Operations Dashboard</div>
+        <p style="color:var(--text-muted);font-size:13.5px;margin-top:4px;">
+            Vulnerability posture overview, OWASP distribution, and assessment history.
+        </p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('sandbox_home') }}" class="btn-secondary btn-sm">
+            <i class="bi bi-terminal"></i> Test Sandbox
+        </a>
+        <a href="{{ url_for('new_scan') }}" class="btn-primary btn-sm">
+            <i class="bi bi-play-fill"></i> New Assessment
+        </a>
+    </div>
+</div>
+
+<!-- Metric Cards -->
+<div class="metric-row">
+    <div class="metric-card mc-blue">
+        <div class="metric-icon"><i class="bi bi-search"></i></div>
+        <div>
+            <div class="metric-value">{{ summary.total_scans }}</div>
+            <div class="metric-label">Total Scans</div>
+        </div>
+    </div>
+    <div class="metric-card mc-red">
+        <div class="metric-icon"><i class="bi bi-exclamation-triangle"></i></div>
+        <div>
+            <div class="metric-value">{{ summary.total_high }}</div>
+            <div class="metric-label">High Severity</div>
+        </div>
+    </div>
+    <div class="metric-card mc-amber">
+        <div class="metric-icon"><i class="bi bi-bug"></i></div>
+        <div>
+            <div class="metric-value">{{ summary.total_findings }}</div>
+            <div class="metric-label">Total Findings</div>
+        </div>
+    </div>
+    <div class="metric-card mc-green">
+        <div class="metric-icon"><i class="bi bi-activity"></i></div>
+        <div>
+            <div class="metric-value">{{ summary.avg_health }}<span style="font-size:16px;font-weight:500;color:var(--text-muted);">%</span></div>
+            <div class="metric-label">Avg Health Score</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Grid -->
+<div class="charts-grid">
+    <!-- Severity Doughnut -->
+    <div class="panel">
+        <div class="panel-header">
+            <span class="panel-title"><i class="bi bi-pie-chart"></i> Findings by Severity</span>
+            <span style="font-size:11.5px;color:var(--text-muted);">All scans</span>
+        </div>
+        <div class="panel-body">
+            <div class="chart-container" style="height:220px;">
+                <canvas id="severityChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vuln Types Bar -->
+    <div class="panel">
+        <div class="panel-header">
+            <span class="panel-title"><i class="bi bi-bar-chart-horizontal"></i> Vulnerability Categories</span>
+            <span style="font-size:11.5px;color:var(--text-muted);">Top findings</span>
+        </div>
+        <div class="panel-body">
+            <div class="chart-container" style="height:220px;">
+                <canvas id="vulnTypesChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Assessments Table -->
+<div class="panel" style="margin-bottom:0;">
+    <div class="panel-header">
+        <span class="panel-title"><i class="bi bi-clock-history"></i> Recent Assessments</span>
+        <a href="{{ url_for('history') }}" class="btn-secondary btn-xs">
+            View All <i class="bi bi-arrow-right"></i>
+        </a>
+    </div>
+    <div class="panel-body-flush">
+        <div class="table-responsive">
+            <table class="wg-table">
+                <thead>
+                    <tr>
+                        <th style="width:64px;">ID</th>
+                        <th>Target</th>
+                        <th>Status</th>
+                        <th>Health</th>
+                        <th>Findings&nbsp;&nbsp;H&nbsp;/&nbsp;M&nbsp;/&nbsp;L&nbsp;/&nbsp;I</th>
+                        <th>Date</th>
+                        <th style="text-align:right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if summary.recent_scans %}
+                        {% for scan in summary.recent_scans %}
+                        <tr>
+                            <td class="cell-mono">#{{ scan.id }}</td>
+                            <td>
+                                <div class="cell-primary text-break" style="max-width:280px;">{{ scan.target_url }}</div>
+                                <div style="font-size:12px;color:var(--text-disabled);margin-top:2px;">
+                                    {{ scan.pages_crawled }} pages &bull; {{ scan.forms_found }} forms
+                                </div>
+                            </td>
+                            <td>
+                                {% if scan.status == 'Completed' %}
+                                    <span class="status-indicator" style="color:var(--sev-info);">
+                                        <span class="pulse-dot completed"></span> Completed
+                                    </span>
+                                {% elif scan.status == 'Running' %}
+                                    <span class="status-indicator" style="color:var(--accent);">
+                                        <span class="pulse-dot running"></span> Running
+                                    </span>
+                                {% else %}
+                                    <span class="status-indicator" style="color:var(--sev-critical);">
+                                        <span class="pulse-dot failed"></span> {{ scan.status }}
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="cell-primary
+                                    {% if scan.health_score >= 80 %}score-good
+                                    {% elif scan.health_score >= 50 %}score-warn
+                                    {% else %}score-bad{% endif %}"
+                                    style="font-weight:600;">
+                                    {{ scan.health_score }}/100
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge-sev-high" title="High">{{ scan.high_count }}</span>&nbsp;
+                                <span class="badge-sev-med" title="Medium">{{ scan.medium_count }}</span>&nbsp;
+                                <span class="badge-sev-low" title="Low">{{ scan.low_count }}</span>&nbsp;
+                                <span class="badge-sev-info" title="Info">{{ scan.info_count }}</span>
+                            </td>
+                            <td style="font-size:12.5px;color:var(--text-secondary);white-space:nowrap;">
+                                {{ scan.start_time }}
+                            </td>
+                            <td style="text-align:right;white-space:nowrap;">
+                                <a href="{{ url_for('view_scan', scan_id=scan.id) }}"
+                                   class="btn-secondary btn-xs" title="View results">
+                                    <i class="bi bi-eye"></i> Results
+                                </a>
+                                {% if scan.status == 'Completed' %}
+                                <a href="{{ url_for('download_report', scan_id=scan.id) }}"
+                                   class="btn-secondary btn-xs" title="Download PDF" style="margin-left:4px;">
+                                    <i class="bi bi-file-earmark-pdf"></i>
+                                </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="7">
+                            <div class="empty-state">
+                                <i class="bi bi-shield-slash"></i>
+                                <h4>No scans yet</h4>
+                                <p>Launch your first vulnerability assessment to populate the dashboard.</p>
+                                <a href="{{ url_for('new_scan') }}" class="btn-primary btn-sm">
+                                    <i class="bi bi-play-fill"></i> Start New Scan
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    initSeverityChart(
+        'severityChart',
+        {{ summary.total_high }},
+        {{ summary.total_medium }},
+        {{ summary.total_low }},
+        {{ summary.total_info }}
+    );
+
+    const vulnLabels = [{% for v in summary.vuln_types %}"{{ v.vulnerability_type }}",{% endfor %}];
+    const vulnCounts = [{% for v in summary.vuln_types %}{{ v.count }},{% endfor %}];
+    initVulnTypesChart('vulnTypesChart', vulnLabels, vulnCounts);
+});
+</script>
+{% endblock %}

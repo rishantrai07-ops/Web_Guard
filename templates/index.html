@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Scan History – WebGuard{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="page-header">
+    <div>
+        <div class="page-title">Assessment History</div>
+        <p style="color:var(--text-muted);font-size:13.5px;margin-top:4px;">
+            Past security assessments, audit trails, health scores, and PDF reports.
+        </p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('new_scan') }}" class="btn-primary btn-sm">
+            <i class="bi bi-play-fill"></i> New Assessment
+        </a>
+    </div>
+</div>
+
+<!-- Table Panel -->
+<div class="panel" style="margin-bottom:0;">
+    <div class="panel-header">
+        <span class="panel-title">
+            <i class="bi bi-list-ul"></i> All Scans
+            <span style="font-size:12px;font-weight:500;color:var(--text-muted);background:var(--bg-elevated);border:1px solid var(--border);padding:1px 8px;border-radius:var(--radius-sm);">
+                {{ scans|length }}
+            </span>
+        </span>
+    </div>
+    <div class="panel-body-flush">
+        <div class="table-responsive">
+            <table class="wg-table">
+                <thead>
+                    <tr>
+                        <th style="width:64px;">ID</th>
+                        <th>Target</th>
+                        <th>Status</th>
+                        <th>Health</th>
+                        <th>Findings&nbsp;&nbsp;H&nbsp;/&nbsp;M&nbsp;/&nbsp;L&nbsp;/&nbsp;I</th>
+                        <th>Crawl Scope</th>
+                        <th>Date</th>
+                        <th style="text-align:right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if scans %}
+                        {% for scan in scans %}
+                        <tr>
+                            <td class="cell-mono">#{{ scan.id }}</td>
+                            <td>
+                                <a href="{{ url_for('view_scan', scan_id=scan.id) }}"
+                                   class="cell-primary"
+                                   style="text-decoration:none;max-width:260px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+                                   title="{{ scan.target_url }}">
+                                    {{ scan.target_url }}
+                                </a>
+                            </td>
+                            <td>
+                                {% if scan.status == 'Completed' %}
+                                    <span class="status-indicator" style="color:var(--sev-info);">
+                                        <span class="pulse-dot completed"></span> Completed
+                                    </span>
+                                {% elif scan.status == 'Running' %}
+                                    <span class="status-indicator" style="color:var(--accent);">
+                                        <span class="pulse-dot running"></span> Running
+                                    </span>
+                                {% else %}
+                                    <span class="status-indicator" style="color:var(--sev-critical);">
+                                        <span class="pulse-dot failed"></span> {{ scan.status }}
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="{% if scan.health_score >= 80 %}score-good{% elif scan.health_score >= 50 %}score-warn{% else %}score-bad{% endif %}"
+                                      style="font-weight:600;font-size:14px;">
+                                    {{ scan.health_score }}/100
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge-sev-high" title="High">{{ scan.high_count }}</span>&nbsp;
+                                <span class="badge-sev-med" title="Medium">{{ scan.medium_count }}</span>&nbsp;
+                                <span class="badge-sev-low" title="Low">{{ scan.low_count }}</span>&nbsp;
+                                <span class="badge-sev-info" title="Info">{{ scan.info_count }}</span>
+                            </td>
+                            <td style="font-size:13px;color:var(--text-muted);">
+                                {{ scan.pages_crawled }}p &bull; {{ scan.forms_found }}f
+                            </td>
+                            <td style="font-size:12.5px;color:var(--text-secondary);white-space:nowrap;">
+                                {{ scan.start_time }}
+                            </td>
+                            <td style="text-align:right;white-space:nowrap;">
+                                <a href="{{ url_for('view_scan', scan_id=scan.id) }}"
+                                   class="btn-secondary btn-xs" title="View results">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                {% if scan.status == 'Completed' %}
+                                <a href="{{ url_for('download_report', scan_id=scan.id) }}"
+                                   class="btn-secondary btn-xs" title="PDF Report" style="margin-left:4px;">
+                                    <i class="bi bi-file-earmark-pdf"></i>
+                                </a>
+                                {% endif %}
+                                <form action="{{ url_for('remove_scan', scan_id=scan.id) }}"
+                                      method="POST" class="d-inline"
+                                      onsubmit="return confirm('Delete scan #{{ scan.id }} and all findings?');">
+                                    <button type="submit" class="btn-danger btn-xs" title="Delete" style="margin-left:4px;">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="8">
+                            <div class="empty-state">
+                                <i class="bi bi-clock-history"></i>
+                                <h4>No scan records</h4>
+                                <p>Launch a vulnerability assessment to populate the history.</p>
+                                <a href="{{ url_for('new_scan') }}" class="btn-primary btn-sm">
+                                    <i class="bi bi-play-fill"></i> Start New Scan
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
